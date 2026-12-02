@@ -88,7 +88,7 @@ const ATTACK_CORRECTIONS = new Map([
     [149 * 8 + 5, 42],
 ]);
 
-export const DEATH_PHASES = PHRASES.map(([firstBar, mode, patterns], index) => {
+const phases = PHRASES.map(([firstBar, mode, patterns], index) => {
     const endBar = PHRASES[index + 1]?.[0] ?? END_BAR;
     const notes = [];
 
@@ -112,3 +112,18 @@ export const DEATH_PHASES = PHRASES.map(([firstBar, mode, patterns], index) => {
 
     return { mode, start: firstBar === 0 ? 0 : DOWNBEAT_MS + firstBar * SLOTS_PER_BAR * EIGHTH_MS, notes };
 });
+
+// Start just before the first full kick-and-bass downbeat.
+const FIRST_PLAYABLE_BAR = 41;
+const PLAYBACK_START_MS = FIRST_PLAYABLE_BAR * SLOTS_PER_BAR * EIGHTH_MS;
+const firstPhaseIndex = phases.findLastIndex(({ start }) => start <= PLAYBACK_START_MS);
+const [opening, ...laterPhases] = phases.slice(firstPhaseIndex);
+
+export const DEATH_PHASES = [
+    {
+        ...opening,
+        start: PLAYBACK_START_MS,
+        notes: opening.notes.filter(({ at }) => at >= PLAYBACK_START_MS + 2 * EIGHTH_MS),
+    },
+    ...laterPhases,
+];

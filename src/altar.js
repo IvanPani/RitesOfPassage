@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import desert from '../assets/Musica/nojisuma-the-desert-10037.mp3?url';
 import terra from '../assets/Musica/juniorsoundays-terra-21184.mp3?url';
+import shamanConcept from '../assets/altar/shaman-wolf-concept.png?url';
 import { LIFE_PHASES } from './life-chart.js';
 import { DEATH_PHASES } from './death-chart.js';
 
@@ -12,6 +13,8 @@ const EXTRA_APPROACH = 108;
 const INNER_RADIUS = 158;
 const OUTER_RADIUS = 224;
 const CYAN = 0x65eaff;
+const PORTRAIT_FRAME = { x: 834, y: 454, radius: 220 };
+const PORTRAIT_TEXTURE = 'shaman-wolf-portrait';
 const AIM_INNER_RADIUS = INNER_RADIUS + 4;
 const AIM_OUTER_RADIUS = OUTER_RADIUS - 4;
 const AIM_TARGET = 209;
@@ -27,11 +30,11 @@ const WOLF_GLYPH_SCALE = 1.12;
 const HIT_FREQUENCIES = { W: 110, D: 155, S: 88, A: 196 };
 const TRACKS = {
     life: {
-        label: 'Life Easy', url: desert, phases: LIFE_PHASES, perfectWindow: 42,
+        label: 'Trial of the Horse', url: desert, phases: LIFE_PHASES, perfectWindow: 42,
         travel: { orquesta: 1500, chamana: 1750 },
     },
     death: {
-        label: 'Death Hard', url: terra, phases: DEATH_PHASES, perfectWindow: 34,
+        label: 'Trial of the Wolf', url: terra, phases: DEATH_PHASES, perfectWindow: 34,
         travel: { orquesta: 1800, chamana: 2100 },
     },
 };
@@ -97,10 +100,14 @@ function withinChannel(radius) {
 }
 
 export default class AltarScene extends Phaser.Scene {
+    preload() {
+        this.load.image('shaman-wolf-concept', shamanConcept);
+    }
+
     create() {
         this.tombs = this.drawTombs();
-        const outer = this.atCenter();
-        outer.lineStyle(2, CYAN, .33).strokeCircle(0, 0, OUTER_RADIUS + 9);
+        this.outerLight = this.atCenter();
+        neonCircle(this.outerLight, OUTER_RADIUS + 9, CYAN);
         this.channels = CHANNELS.map((channel) => this.drawChannel(channel));
         this.shaman = this.drawShaman();
         this.centerLight = this.atCenter();
@@ -206,39 +213,24 @@ export default class AltarScene extends Phaser.Scene {
     }
 
     drawShaman() {
-        const figure = this.atCenter();
-        const strokes = [
-            [[0, -99], [24, -97], [53, -133], [67, -106], [76, -75], [109, -39], [91, -42],
-                [113, -15], [94, -22], [102, 8], [85, -8], [78, -30], [60, -49], [43, -52],
-                [30, -42], [12, -44], [0, -51]],
-            [[67, -81], [53, -116], [42, -96], [67, -81]],
-            [[16, -71], [26, -82], [42, -84], [51, -80], [42, -72], [30, -69], [16, -71]],
-            [[46, -49], [37, -26], [32, -42]],
-            [[0, -46], [10, -53], [15, -61], [10, -66], [0, -67]],
-            [[0, -18], [6, -30], [21, -37], [32, -36]],
-            [[12, -16], [22, -12], [30, -12], [39, -16]],
-            [[44, -31], [49, -19], [51, 3], [46, 26], [35, 46], [17, 61], [0, 65]],
-            [[51, -29], [60, -10], [65, 9], [83, 35], [86, 50], [82, 60], [89, 73], [102, 87], [106, 105]],
-            [[50, 49], [48, 68], [54, 84], [68, 97], [74, 114], [68, 130]],
-            [[28, 55], [26, 77], [31, 94], [41, 107], [48, 124], [45, 138]],
-            [[0, 15], [5, 13], [8, 17]], [[0, 28], [6, 26], [14, 32], [6, 36], [0, 37]],
-            [[0, 122], [20, 119], [39, 108]],
-        ];
+        if (!this.textures.exists(PORTRAIT_TEXTURE)) {
+            const { x, y, radius } = PORTRAIT_FRAME;
+            const source = this.textures.get('shaman-wolf-concept').getSourceImage();
+            const diameter = radius * 2;
+            const portrait = this.textures.createCanvas(PORTRAIT_TEXTURE, diameter, diameter);
+            const context = portrait.getContext();
 
-        for (const stroke of strokes) {
-            neonPath(figure, stroke, CYAN);
-            neonPath(figure, stroke.map(([x, y]) => [-x, y]), CYAN);
+            // The original concept includes the ring. Only the artwork inside it belongs to the portrait.
+            context.beginPath();
+            context.arc(radius, radius, radius, 0, 2 * Math.PI);
+            context.clip();
+            context.drawImage(source, radius - x, radius - y);
+            portrait.refresh();
         }
 
-        neonPath(figure, [[0, -19], [0, 7]], CYAN);
-        neonPath(figure, [[-12, 32], [12, 32]], CYAN);
-        for (const x of [-66, 66]) {
-            figure.lineStyle(5, CYAN, .24).strokeCircle(x, 40, 11);
-            figure.lineStyle(2, CYAN, .97).strokeCircle(x, 40, 11);
-            figure.lineStyle(1.4, CYAN, .87).strokeCircle(x, 40, 5);
-        }
-
-        return figure;
+        const size = (INNER_RADIUS - 8) * 2;
+        return this.add.image(CENTER.x, CENTER.y, PORTRAIT_TEXTURE)
+            .setDisplaySize(size, size).setBlendMode(Phaser.BlendModes.ADD);
     }
 
     async playTrack(trackId) {
@@ -251,7 +243,7 @@ export default class AltarScene extends Phaser.Scene {
             this.audio.src = track.url;
             this.selectedTrack = trackId;
         }
-        this.audio.currentTime = 0;
+        this.audio.currentTime = track.phases[0].start / 1000;
         this.view.menuMessage.textContent = `Cargando ${track.label}…`;
 
         if (typeof AudioContext === 'function') {
@@ -280,6 +272,8 @@ export default class AltarScene extends Phaser.Scene {
         this.view.actions.hidden = visible;
         this.view.status.hidden = visible;
         this.view.info.hidden = visible;
+        this.scale.getParentBounds();
+        this.scale.refresh();
     }
 
     openMenu(message = '') {
@@ -289,7 +283,7 @@ export default class AltarScene extends Phaser.Scene {
         this.setPhase({ mode: 'orquesta', start: 0, notes: [] });
         this.showMenu(true);
         this.view.menuMessage.textContent = message;
-        const previousTrack = this.view.menu.querySelector(`[data-track="${this.selectedTrack ?? 'life'}"]`);
+        const previousTrack = this.view.menu.querySelector(`[data-track="${this.selectedTrack ?? 'death'}"]`);
         previousTrack.focus();
     }
 
@@ -298,9 +292,9 @@ export default class AltarScene extends Phaser.Scene {
         this.perfects = 0;
         this.misses = 0;
         this.playing = true;
-        this.elapsed = 0;
         this.phaseIndex = 0;
         this.track = TRACKS[this.selectedTrack];
+        this.elapsed = this.track.phases[0].start;
         this.noteCount = this.track.phases.reduce((total, phase) => total + phase.notes.length, 0);
         this.view.start.textContent = 'Reiniciar';
         this.updateScore();
@@ -327,8 +321,9 @@ export default class AltarScene extends Phaser.Scene {
             perfectPulse.setAlpha(0);
         }
         this.tombs.setAlpha(orchestra ? .55 : .35);
-        this.shaman.setAlpha(orchestra ? .37 : .91);
-        this.centerLight.setAlpha(orchestra ? .43 : 1);
+        this.shaman.setAlpha(orchestra ? .52 : 1);
+        this.outerLight.setAlpha(orchestra ? .76 : .27);
+        this.centerLight.setAlpha(orchestra ? .48 : 1);
         this.tweens.killTweensOf(this.centerPulse);
         this.centerPulse.setAlpha(0);
         this.aim.setVisible(!orchestra && this.playing === true);
